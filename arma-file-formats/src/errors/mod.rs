@@ -308,6 +308,9 @@ pub enum RdbError {
     #[error("Flags and `.meta` of entry `{0}` don't match")]
     MetaFlagMismatch(String),
 
+    #[error("File data of entry `{0}` doesn't match the version and flags")]
+    FileVersionMismatch(String),
+
     #[error("Rdb exceeds 4 GiB")]
     TooLarge,
 }

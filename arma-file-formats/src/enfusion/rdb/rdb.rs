@@ -13,8 +13,10 @@ use crate::{
 };
 
 const RDB_FORM_TYPE: &[u8; 4] = b"RDBC";
-/// The only known version.
+/// The version current Workbench writes.
 pub const RDB_VERSION: u32 = 7;
+/// The version older Workbench wrote (still in many workshop addons), with [`RdbEntry::file`].
+pub const RDB_VERSION_6: u32 = 6;
 
 /// Smallest possible entry: an empty path, flags, tag mask and GUID.
 const MIN_ENTRY_SIZE: usize = 4 + 1 + 2 + 4 + 8;
@@ -22,7 +24,7 @@ const MIN_ENTRY_SIZE: usize = 4 + 1 + 2 + 4 + 8;
 /// Enfusion resource database (`resourceDatabase.rdb`), see the [module docs](super).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Rdb {
-    /// [`RDB_VERSION`].
+    /// [`RDB_VERSION`] or [`RDB_VERSION_6`].
     pub version: u32,
     /// The addon's Resource Browser tags (the `Tags` property of `.meta` files), in the order
     /// Workbench came across them. Bit `i` of [`RdbEntry::tags`] is tag `i`, so an addon has at
@@ -48,17 +50,22 @@ pub struct RdbEntry {
     /// `.meta` have one too: it depends only on the lowercased path (the same in every addon),
     /// the function is unknown.
     pub guid: u64,
+    /// Version 6 only, set exactly when the flags have [`RdbEntry::UNKNOWN_04`]: the
+    /// modification time and size of the entry's own file, the same as in its pak entry.
+    /// Directories have their own modification time and size `0`.
+    pub file: Option<RdbMeta>,
     /// The `.meta` next to the entry, if it has one. Set exactly when the flags have
     /// [`RdbEntry::META`].
     pub meta: Option<RdbMeta>,
 }
 
-/// The `.meta` file of an [`RdbEntry`], at the time Workbench scanned it.
+/// A file at the time Workbench scanned it: the `.meta` of an [`RdbEntry`] ([`RdbEntry::meta`]),
+/// or in version 6 the entry's own file ([`RdbEntry::file`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RdbMeta {
-    /// Modification time (UTC) of the `.meta` file.
+    /// Modification time (UTC) of the file.
     pub modified: PakTimestamp,
-    /// Size of the `.meta` file in bytes.
+    /// Size of the file in bytes.
     pub size: u32,
 }
 
@@ -68,7 +75,9 @@ impl RdbEntry {
     /// A `.meta` (`<file>.meta`, or `<directory>.meta` next to a registered directory) belongs
     /// to the entry, [`RdbEntry::meta`] holds its time and size.
     pub const META: u16 = 0x02;
-    /// Set on every entry Workbench writes.
+    /// The entry's file or directory exists. Set on every entry Workbench writes except a
+    /// `.meta` whose file is missing (flags only [`RdbEntry::META`]). In version 6 the entry's
+    /// [`RdbEntry::file`] is stored exactly when this is set.
     pub const UNKNOWN_04: u16 = 0x04;
     /// Seen only on the main string table (`Language/localization.st`) of the game's addons,
     /// not on other `.st` files, also not when the `.gproj` lists them as string tables.
@@ -116,7 +125,7 @@ impl Rdb {
     fn parse(body: &[u8], form_size: u32) -> Result<Self, RdbError> {
         let mut input = Cursor::new(body);
         let version = read_u32(&mut input)?;
-        if version != RDB_VERSION {
+        if version != RDB_VERSION && version != RDB_VERSION_6 {
             return Err(RdbError::UnsupportedVersion(version));
         }
         let file_size = read_u64(&mut input)?;
@@ -141,19 +150,22 @@ impl Rdb {
             let flags = read_u16(&mut input)?;
             let tags = read_u32(&mut input)?;
             let guid = read_u64(&mut input)?;
+            let file = if version == RDB_VERSION_6 && flags & RdbEntry::UNKNOWN_04 != 0 {
+                Some(read_meta(&mut input)?)
+            } else {
+                None
+            };
             let meta = if flags & RdbEntry::META == 0 {
                 None
             } else {
-                Some(RdbMeta {
-                    modified: PakTimestamp(read_u32(&mut input)?),
-                    size: read_u32(&mut input)?,
-                })
+                Some(read_meta(&mut input)?)
             };
             entries.push(RdbEntry {
                 path,
                 flags,
                 tags,
                 guid,
+                file,
                 meta,
             });
         }
@@ -169,6 +181,8 @@ impl Rdb {
     }
 
     /// Writes the rdb at the current position of `out`. Entries are written in the given order.
+    /// [`RdbEntry::file`] has to be set exactly on the entries of a version 6 rdb that have
+    /// [`RdbEntry::UNKNOWN_04`], and on none of other versions.
     pub fn write<W: Write>(&self, out: &mut W) -> Result<(), AffError> {
         let mut body = Vec::new();
         body.write_u32::<LittleEndian>(self.version)?;
@@ -183,13 +197,17 @@ impl Rdb {
             if (entry.flags & RdbEntry::META != 0) != entry.meta.is_some() {
                 return Err(RdbError::MetaFlagMismatch(entry.path.clone()).into());
             }
+            let has_file = self.version == RDB_VERSION_6 && entry.flags & RdbEntry::UNKNOWN_04 != 0;
+            if has_file != entry.file.is_some() {
+                return Err(RdbError::FileVersionMismatch(entry.path.clone()).into());
+            }
             write_string(&mut body, &entry.path)?;
             body.write_u16::<LittleEndian>(entry.flags)?;
             body.write_u32::<LittleEndian>(entry.tags)?;
             body.write_u64::<LittleEndian>(entry.guid)?;
-            if let Some(meta) = entry.meta {
-                body.write_u32::<LittleEndian>(meta.modified.0)?;
-                body.write_u32::<LittleEndian>(meta.size)?;
+            for stat in [entry.file, entry.meta].into_iter().flatten() {
+                body.write_u32::<LittleEndian>(stat.modified.0)?;
+                body.write_u32::<LittleEndian>(stat.size)?;
             }
         }
 
@@ -272,6 +290,13 @@ fn read_u64(input: &mut Cursor<&[u8]>) -> Result<u64, RdbError> {
     input
         .read_u64::<LittleEndian>()
         .map_err(|_| RdbError::Truncated)
+}
+
+fn read_meta(input: &mut Cursor<&[u8]>) -> Result<RdbMeta, RdbError> {
+    Ok(RdbMeta {
+        modified: PakTimestamp(read_u32(input)?),
+        size: read_u32(input)?,
+    })
 }
 
 fn read_string(input: &mut Cursor<&[u8]>) -> Result<String, RdbError> {

@@ -12,7 +12,7 @@ use std::{
 use arma_file_formats::{
     enfusion::{
         pak::PakTimestamp,
-        rdb::{RDB_VERSION, Rdb, RdbEntry, RdbMeta},
+        rdb::{RDB_VERSION, RDB_VERSION_6, Rdb, RdbEntry, RdbMeta},
         resource::ResourceRef,
     },
     errors::{AffError, RdbError},
@@ -47,13 +47,25 @@ fn string(out: &mut Vec<u8>, text: &str) {
 
 /// A root, a directory and a tagged file with a meta, built by hand.
 fn bytes() -> Vec<u8> {
+    build(RDB_VERSION)
+}
+
+/// [`bytes`] in version 6, where every entry has its file's time and size.
+fn bytes_v6() -> Vec<u8> {
+    build(RDB_VERSION_6)
+}
+
+/// The modification time and size of the entries' own files in [`bytes_v6`].
+const V6_FILES: [(u32, u32); 3] = [(0x6463_5736, 0), (0x6442_A1C2, 0), (0x6495_6B4B, 83)];
+
+fn build(version: u32) -> Vec<u8> {
     let mut body = Vec::new();
-    body.extend(7u32.to_le_bytes());
+    body.extend(version.to_le_bytes());
     body.extend(0u64.to_le_bytes());
     body.extend(1u32.to_le_bytes());
     string(&mut body, "tag");
     body.extend(3u32.to_le_bytes());
-    for (path, flags, tags, guid, meta) in [
+    for (i, (path, flags, tags, guid, meta)) in [
         ("", DIR, 0u32, 0u64, None),
         ("Dir", DIR, 0, 0x1234, None),
         (
@@ -63,11 +75,18 @@ fn bytes() -> Vec<u8> {
             0xABCD,
             Some((0x6842_30C5u32, 300u32)),
         ),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         string(&mut body, path);
         body.extend(flags.to_le_bytes());
         body.extend(tags.to_le_bytes());
         body.extend(guid.to_le_bytes());
+        if version == RDB_VERSION_6 {
+            body.extend(V6_FILES[i].0.to_le_bytes());
+            body.extend(V6_FILES[i].1.to_le_bytes());
+        }
         if let Some((time, size)) = meta {
             body.extend(time.to_le_bytes());
             body.extend(size.to_le_bytes());
@@ -92,6 +111,7 @@ fn expected() -> Rdb {
                 flags: DIR,
                 tags: 0,
                 guid: 0,
+                file: None,
                 meta: None,
             },
             RdbEntry {
@@ -99,6 +119,7 @@ fn expected() -> Rdb {
                 flags: DIR,
                 tags: 0,
                 guid: 0x1234,
+                file: None,
                 meta: None,
             },
             RdbEntry {
@@ -106,6 +127,7 @@ fn expected() -> Rdb {
                 flags: FILE | META,
                 tags: 1,
                 guid: 0xABCD,
+                file: None,
                 meta: Some(RdbMeta {
                     modified: PakTimestamp(0x6842_30C5),
                     size: 300,
@@ -115,12 +137,69 @@ fn expected() -> Rdb {
     }
 }
 
+/// [`expected`] in version 6.
+fn expected_v6() -> Rdb {
+    let mut rdb = expected();
+    rdb.version = RDB_VERSION_6;
+    for (entry, (time, size)) in rdb.entries.iter_mut().zip(V6_FILES) {
+        entry.file = Some(RdbMeta {
+            modified: PakTimestamp(time),
+            size,
+        });
+    }
+    rdb
+}
+
 #[test]
 fn rdb_reads_and_writes_test() {
     let bytes = bytes();
     let rdb = read(&bytes).unwrap();
     assert_eq!(rdb, expected());
     assert_eq!(write(&rdb), bytes);
+}
+
+#[test]
+fn rdb_v6_reads_and_writes_test() {
+    let bytes = bytes_v6();
+    // Eight more bytes per entry.
+    assert_eq!(bytes.len(), self::bytes().len() + 3 * 8);
+    let rdb = read(&bytes).unwrap();
+    assert_eq!(rdb, expected_v6());
+    assert_eq!(write(&rdb), bytes);
+
+    // The file comes before the meta.
+    let file = &rdb.entries[2];
+    assert_eq!(
+        file.file.map(|f| (f.modified.to_string(), f.size)),
+        Some(("2025-02-10 22:45:11".into(), 83))
+    );
+    assert_eq!(file.meta.map(|m| m.size), Some(300));
+    assert_eq!(rdb.find_guid(0xABCD), Some(file));
+
+    // A `.meta` whose file is missing: no flag 0x04, only the meta follows the GUID.
+    let mut orphan = rdb.clone();
+    orphan.entries.push(RdbEntry {
+        path: "Dir/Gone.ptc".into(),
+        flags: META,
+        tags: 0,
+        guid: 0x0785_CFF3_5A82_3A60,
+        file: None,
+        meta: Some(RdbMeta {
+            modified: PakTimestamp(0x61F0_FB40),
+            size: 597,
+        }),
+    });
+    let orphan_bytes = write(&orphan);
+    let mut entry = Vec::new();
+    string(&mut entry, "Dir/Gone.ptc");
+    entry.extend(META.to_le_bytes());
+    entry.extend(0u32.to_le_bytes());
+    entry.extend(0x0785_CFF3_5A82_3A60u64.to_le_bytes());
+    entry.extend(0x61F0_FB40u32.to_le_bytes());
+    entry.extend(597u32.to_le_bytes());
+    assert!(orphan_bytes.ends_with(&entry));
+    assert_eq!(orphan_bytes.len(), bytes.len() + entry.len());
+    assert_eq!(read(&orphan_bytes).unwrap(), orphan);
 }
 
 #[test]
@@ -177,8 +256,28 @@ fn rdb_errors_test() {
     );
 
     let mut version = bytes();
-    version[12] = 6;
-    assert_eq!(rdb_error(read(&version)), RdbError::UnsupportedVersion(6));
+    version[12] = 5;
+    assert_eq!(rdb_error(read(&version)), RdbError::UnsupportedVersion(5));
+    let mut version = bytes();
+    version[12] = 8;
+    assert_eq!(rdb_error(read(&version)), RdbError::UnsupportedVersion(8));
+
+    // Version 6 bytes read as version 7 (and the other way round) don't line up.
+    let mut as_v7 = bytes_v6();
+    as_v7[12] = 7;
+    assert!(read(&as_v7).is_err());
+    let mut as_v6 = bytes();
+    as_v6[12] = 6;
+    assert!(read(&as_v6).is_err());
+    // Cut inside the file data of the last entry.
+    let mut cut_v6 = bytes_v6();
+    let meta_and_half_file = 8 + 4;
+    cut_v6.truncate(cut_v6.len() - meta_and_half_file);
+    let form = (cut_v6.len() - 8) as u32;
+    cut_v6[4..8].copy_from_slice(&form.to_be_bytes());
+    let len = cut_v6.len() as u64;
+    cut_v6[16..24].copy_from_slice(&len.to_le_bytes());
+    assert_eq!(rdb_error(read(&cut_v6)), RdbError::Truncated);
 
     let mut size = bytes();
     size[16] += 1;
@@ -239,6 +338,27 @@ fn rdb_errors_test() {
         rdb_error(rdb.write(&mut Vec::new())),
         RdbError::MetaFlagMismatch("Dir".into())
     );
+
+    // File data exactly in version 6.
+    let mut rdb = expected_v6();
+    rdb.entries[1].file = None;
+    assert_eq!(
+        rdb_error(rdb.write(&mut Vec::new())),
+        RdbError::FileVersionMismatch("Dir".into())
+    );
+    let mut rdb = expected();
+    rdb.entries[0].file = expected_v6().entries[0].file;
+    assert_eq!(
+        rdb_error(rdb.write(&mut Vec::new())),
+        RdbError::FileVersionMismatch(String::new())
+    );
+    // Version 6 without flag 0x04 has no file.
+    let mut rdb = expected_v6();
+    rdb.entries[2].flags = META;
+    assert_eq!(
+        rdb_error(rdb.write(&mut Vec::new())),
+        RdbError::FileVersionMismatch("Dir/File.conf".into())
+    );
 }
 
 /// Workbench's database of the probe addon, see `rdb_probes/README.md`.
@@ -256,7 +376,7 @@ fn rdb_probe_test() {
     };
     let base = time(2026, 1, 2, 3, 4, 5);
     // Path, flags, tag mask, GUID, meta time and size. Sorted by the lowercased path: `_`
-    // before letters, `Registered/` before `Upper`. `ünïcode.conf` is left out.
+    // before letters, `Registered/` before `Upper`. `Ã¼nÃ¯code.conf` is left out.
     type Row<'a> = (&'a str, u16, u32, u64, Option<(PakTimestamp, u32)>);
     #[rustfmt::skip]
     let expected: [Row; 18] = [
@@ -420,18 +540,30 @@ fn rdb_scan_dir_test() {
                 "{}",
                 entry.path
             );
-            assert!(entry.flags & RdbEntry::UNKNOWN_04 != 0, "{}", entry.path);
+            // Only a `.meta` whose file is missing lacks flag 0x04.
+            let orphan_meta = entry.flags == META;
+            assert!(
+                entry.flags & RdbEntry::UNKNOWN_04 != 0 || orphan_meta,
+                "{}",
+                entry.path
+            );
             assert_eq!(entry.tags >> rdb.tags.len(), 0, "{}", entry.path);
-            // Files without a meta have no GUID (in fully scanned addons).
-            if !entry.is_directory() && entry.meta.is_none() {
-                assert_eq!(entry.guid, 0, "{}", entry.path);
+            if rdb.version == RDB_VERSION_6 {
+                // Every entry with flag 0x04 has its file, directories with size 0.
+                assert_eq!(entry.file.is_some(), !orphan_meta, "{}", entry.path);
+                if entry.is_directory() {
+                    assert_eq!(entry.file.unwrap().size, 0, "{}", entry.path);
+                }
+            } else {
+                assert_eq!(entry.file, None, "{}", entry.path);
             }
         }
 
         let dirs = rdb.entries.iter().filter(|e| e.is_directory()).count();
         let metas = rdb.entries.iter().filter(|e| e.meta.is_some()).count();
         println!(
-            "{path}: {} entries, {dirs} directories, {metas} with meta, tags {:?}",
+            "{path}: version {}, {} entries, {dirs} directories, {metas} with meta, tags {:?}",
+            rdb.version,
             rdb.entries.len(),
             rdb.tags
         );

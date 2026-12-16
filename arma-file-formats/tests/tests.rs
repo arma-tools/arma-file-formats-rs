@@ -8,6 +8,7 @@ mod real_virtuality {
     mod rap_test;
     mod rtm_test;
     mod sqfc_test;
+    mod stringtable_test;
     mod texheaders_test;
     mod util_test;
     mod wrp_test;

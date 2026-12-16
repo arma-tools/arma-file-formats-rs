@@ -460,6 +460,44 @@ pub enum FxyError {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Error)]
+pub enum StringtableError {
+    #[error("Unknown signature: `{0}`, expected BLMX")]
+    UnknownSignature(String),
+
+    #[error("Truncated stringtable")]
+    Truncated,
+
+    #[error("{languages} languages but {offsets} offsets")]
+    OffsetCountMismatch { languages: usize, offsets: usize },
+
+    #[error("Language `{language}` has {strings} strings for {keys} keys")]
+    StringCountMismatch {
+        language: String,
+        keys: usize,
+        strings: usize,
+    },
+
+    #[error("Block {block} has {strings} strings for {keys} keys")]
+    BlockSizeMismatch {
+        block: usize,
+        keys: usize,
+        strings: usize,
+    },
+
+    #[error("Language `{language}` uses block {block}, which does not exist")]
+    MissingBlock { language: String, block: usize },
+
+    #[error("String at offset {0} is not UTF-8")]
+    InvalidUtf8(usize),
+
+    #[error("String contains a NUL byte: `{0}`")]
+    NulInString(String),
+
+    #[error("Stringtable exceeds 4 GiB")]
+    TooLarge,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Error)]
 pub enum LipError {
     #[error("Lip sync is not UTF-8")]
     InvalidText,
@@ -913,6 +951,9 @@ pub enum AffError {
 
     #[error("LIP Error: {0}")]
     LipError(#[from] LipError),
+
+    #[error("Stringtable Error: {0}")]
+    StringtableError(#[from] StringtableError),
 
     #[error("SQFC Error: {0}")]
     SqfcError(#[from] SqfcError),

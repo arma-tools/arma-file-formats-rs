@@ -1,17 +1,19 @@
 [package]
 name = "arma-file-formats-cli"
 version = "0.1.0"
-edition = "2021"
-description = "CLI for the aff library"
+edition = "2024"
+description = "Command line tool to look into Real Virtuality & Enfusion files"
+license = "MIT"
+repository = "https://github.com/arma-tools/arma-file-formats/"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[[bin]]
+name = "aff"
+path = "src/main.rs"
+
 [dependencies]
+anyhow = "1.0.53"
 arma-file-formats = { path = "../arma-file-formats" }
 clap = { version = "4.5.4", features = ["derive"] }
-
-[features]
-default = ["real_virtuality", "enfusion"]
-
-real_virtuality = []
-enfusion = []
+serde_json = { version = "1", features = ["preserve_order"] }

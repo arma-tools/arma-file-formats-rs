@@ -27,6 +27,23 @@ impl Entry {
         Self::default()
     }
 
+    /// Size of the file as it is stored in the PBO.
+    #[must_use]
+    pub const fn stored_size(&self) -> u32 {
+        self.data_size
+    }
+
+    /// Size of the file once it is unpacked. [`Self::original_size`] is often `0` for files that
+    /// are not compressed.
+    #[must_use]
+    pub fn size(&self) -> u32 {
+        if self.mime_type == COMPRESSION_MAGIC {
+            self.original_size
+        } else {
+            self.data_size
+        }
+    }
+
     pub fn read<R>(&mut self, reader: &mut R) -> Result<(), AffError>
     where
         R: Read + Seek,
@@ -60,7 +77,7 @@ impl Entry {
                 // High chance this is just obfuscation garbage
                 #[cfg(debug_assertions)]
                 Err(err) => {
-                    println!(
+                    eprintln!(
                         "Lzss error '{}' at file '{}'. Possible obfuscation garbage",
                         err, self.filename
                     );

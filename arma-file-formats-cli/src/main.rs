@@ -3,6 +3,7 @@
 mod archive;
 mod commands;
 mod info;
+mod mcp;
 mod text;
 
 use std::{
@@ -66,6 +67,8 @@ enum Command {
         #[arg(short, long)]
         force: bool,
     },
+    /// Serve the other commands as tools over the Model Context Protocol, on stdin and stdout
+    Mcp,
 }
 
 fn main() -> ExitCode {
@@ -87,6 +90,12 @@ fn main() -> ExitCode {
 }
 
 fn run(command: Command) -> Result<ExitCode> {
+    // Writes to stdout from other threads, before it is locked here
+    if matches!(command, Command::Mcp) {
+        mcp::serve()?;
+        return Ok(ExitCode::SUCCESS);
+    }
+
     let mut code = ExitCode::SUCCESS;
     let mut out = BufWriter::new(io::stdout().lock());
     match command {
@@ -149,6 +158,7 @@ fn run(command: Command) -> Result<ExitCode> {
                 code = ExitCode::FAILURE;
             }
         }
+        Command::Mcp => {}
     }
     out.flush()?;
     Ok(code)

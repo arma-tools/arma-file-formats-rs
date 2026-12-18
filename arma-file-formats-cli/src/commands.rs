@@ -99,3 +99,19 @@ fn panic_message(panic: &(dyn Any + Send)) -> &str {
         .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
         .unwrap_or("no message")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panics_are_errors() {
+        let error = run::<()>(Path::new("a.pbo"), Some("b.wrp"), || panic!("static")).unwrap_err();
+        assert_eq!(
+            message(&error),
+            "b.wrp in a.pbo: the reader panicked: static"
+        );
+        let error = run::<()>(Path::new("a.wrp"), None, || panic!("number {}", 1)).unwrap_err();
+        assert_eq!(message(&error), "a.wrp: the reader panicked: number 1");
+    }
+}

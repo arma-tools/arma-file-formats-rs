@@ -90,12 +90,6 @@ fn main() -> ExitCode {
 }
 
 fn run(command: Command) -> Result<ExitCode> {
-    // Writes to stdout from other threads, before it is locked here
-    if matches!(command, Command::Mcp) {
-        mcp::serve()?;
-        return Ok(ExitCode::SUCCESS);
-    }
-
     let mut code = ExitCode::SUCCESS;
     let mut out = BufWriter::new(io::stdout().lock());
     match command {
@@ -154,7 +148,12 @@ fn run(command: Command) -> Result<ExitCode> {
                 code = ExitCode::FAILURE;
             }
         }
-        Command::Mcp => {}
+        Command::Mcp => {
+            // Writes to stdout from other threads, it can't stay locked
+            drop(out);
+            mcp::serve()?;
+            return Ok(code);
+        }
     }
     out.flush()?;
     Ok(code)

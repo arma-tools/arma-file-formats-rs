@@ -203,5 +203,15 @@ fn extract() {
     let mut arguments = arguments;
     arguments["overwrite"] = json!(true);
     client.ok("extract", arguments);
+
+    // Nothing could be written, and only the first errors are listed
+    let names: Vec<_> = (0..25).map(|i| format!("{}..", "..\\".repeat(i))).collect();
+    let files: Vec<_> = names.iter().map(|name| (&**name, &b"1"[..])).collect();
+    write_pbo(&pbo, &files);
+    let error = client.err("extract", json!({"archive": pbo, "out_dir": out}));
+    assert!(error.starts_with("0 files, 0 bytes"), "{error}");
+    assert!(error.contains("\n25 files failed:\n"), "{error}");
+    assert!(error.ends_with("\n..."), "{error}");
+    assert_eq!(error.lines().count(), 23, "{error}");
     client.stop();
 }

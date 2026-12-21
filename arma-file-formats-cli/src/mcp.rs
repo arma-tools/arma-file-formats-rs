@@ -297,6 +297,15 @@ mod tests {
     }
 
     #[test]
+    fn panics_are_errors() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let error = runtime.block_on(run(|| panic!("broken"))).unwrap_err();
+        assert!(error.contains("panicked"), "{error}");
+    }
+
+    #[test]
     fn long_lines_are_cut() {
         let long = "ä".repeat(MAX_TEXT);
         let text = page(&["a", &long, "b"], "lines", None, 10).unwrap();

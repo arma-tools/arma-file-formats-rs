@@ -137,13 +137,9 @@ fn run(command: Command) -> Result<ExitCode> {
             force,
         } => {
             let result = commands::extract(&archive, &folder, pattern.as_deref(), force)?;
-            writeln!(
-                out,
-                "{} files, {} bytes written to {}",
-                result.files.len(),
-                result.bytes,
-                folder.display()
-            )?;
+            let (files, bytes) = (result.files.len(), result.bytes);
+            let folder = folder.display();
+            writeln!(out, "{files} files, {bytes} bytes written to {folder}")?;
             for (path, error) in &result.failed {
                 eprintln!("error: {}: {error}", clean(path));
                 code = ExitCode::FAILURE;

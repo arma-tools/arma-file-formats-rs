@@ -75,9 +75,8 @@ pub fn describe(name: &str, input: &mut (impl Read + Seek)) -> Result<Map<String
     let mut info = Map::new();
     info.insert("format".to_owned(), json!(format));
     info.insert("size".to_owned(), json!(size));
-    if let Value::Object(details) = details {
-        info.extend(details.into_iter().filter(|(_, value)| !value.is_null()));
-    }
+    let details = details.as_object().cloned().unwrap_or_default();
+    info.extend(details.into_iter().filter(|(_, value)| !value.is_null()));
     Ok(info)
 }
 

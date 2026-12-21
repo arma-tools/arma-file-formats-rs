@@ -3,7 +3,7 @@ mod common;
 use std::{
     fs,
     path::Path,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
 };
 
 use arma_file_formats::enfusion::smap::{Smap, SoundLayer, SoundMapLayers};
@@ -65,6 +65,9 @@ fn info() {
     fs::write(&text, "word\n").unwrap();
     assert!(ok(&["info", str(&text)]).starts_with("format: text\n"));
 
+    let config = dir.join("config.cpp");
+    fs::write(&config, "class CfgPatches { class my_addon {}; };").unwrap();
+    assert!(ok(&["info", str(&config)]).contains("\npatches: my_addon\n"));
     let config = dir.join("a.hpp");
     fs::write(&config, "#include \"b.hpp\"\n").unwrap();
     let info = ok(&["info", str(&config)]);
@@ -113,6 +116,8 @@ fn info() {
     let unknown = dir.join("unknown");
     fs::write(&unknown, b"\x01\x00").unwrap();
     assert!(err(&["info", str(&unknown)]).contains("unknown format, starts with 01 00"));
+    fs::write(&unknown, b"FORM\0\0\0\x04ABCD").unwrap();
+    assert!(err(&["info", str(&unknown)]).contains("unknown format, starts with 46 4F 52 4D"));
 }
 
 /// One file of each format, from the tests of the library.
@@ -258,6 +263,18 @@ fn info_formats() {
         "P3D model (ODOL)",
         json!({"version": 58, "named_properties": ["class=pond"], "skeleton": null}),
     );
+    // 10001 is no known LOD
+    real_virtuality(
+        "p3d_in/farmwall.p3d",
+        "P3D model (ODOL)",
+        json!({"version": 40}),
+    );
+    // Compressed as a whole
+    real_virtuality(
+        "p3d_in/fbbear.p3d",
+        "P3D model (ODOL)",
+        json!({"version": 73}),
+    );
     real_virtuality(
         "pbo_in/AFF_TEST_KEY.bikey",
         "public key",
@@ -397,6 +414,49 @@ fn cat() {
     assert!(ok(&["cat", PROBE_PAK, "scripts/game/pp_hello.c"]).contains("Hello"));
 }
 
+/// Some worlds are LZSS compressed as a whole.
+#[test]
+fn info_compressed_world() {
+    let world = fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../arma-file-formats/tests/real_virtuality/test-data/wrp_in/Ivachev.wrp"
+    ))
+    .unwrap();
+    // Only literals, 8 after each flag byte, and the sum of the bytes at the end
+    let mut compressed = Vec::new();
+    for literals in world.chunks(8) {
+        compressed.push(0xff);
+        compressed.extend(literals);
+    }
+    let sum: u32 = world.iter().map(|byte| u32::from(*byte)).sum();
+    compressed.extend(sum.to_le_bytes());
+
+    let file = temp_dir("cli_info_compressed_world").join("a.wrp");
+    fs::write(&file, compressed).unwrap();
+    let info: Value = serde_json::from_str(&ok(&["info", "--json", str(&file)])).unwrap();
+    assert_eq!(info["format"], "WRP world (OPRW)");
+    assert_eq!(info["objects"], 2098);
+}
+
+/// As in `aff cat x.txt | head`: the reader is gone before everything is written.
+#[test]
+fn closed_pipe() {
+    let dir = temp_dir("cli_closed_pipe");
+    let text = dir.join("a.txt");
+    // More than fits into a pipe
+    fs::write(&text, "line\n".repeat(1_000_000)).unwrap();
+    let mut aff = Command::new(env!("CARGO_BIN_EXE_aff"))
+        .args(["cat", str(&text)])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(aff.stdout.take());
+    let output = aff.wait_with_output().unwrap();
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+}
+
 #[test]
 fn extract() {
     let dir = temp_dir("cli_extract");
@@ -419,6 +479,17 @@ fn extract() {
     assert_eq!(fs::read(out.join("c.sqf")).unwrap(), b"22");
 
     assert!(err(&["extract", pbo, out_arg, "nothing"]).contains("no files match"));
+    let text = out.join("a/b.txt");
+    assert!(err(&["extract", str(&text), out_arg]).contains("not a PBO or PAK archive"));
+
+    // The other files are still written when one fails
+    let out = dir.join("blocked");
+    fs::create_dir_all(out.join("c.sqf")).unwrap();
+    let output = aff(&["extract", "--force", pbo, str(&out)]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("1 files, 1 bytes"));
+    assert!(String::from_utf8_lossy(&output.stderr).starts_with("error: c.sqf: "));
+    assert_eq!(fs::read(out.join("a/b.txt")).unwrap(), b"1");
 
     let out = dir.join("pak");
     assert!(ok(&["extract", PROBE_PAK, str(&out)]).starts_with("9 files, 158010 bytes"));

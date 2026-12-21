@@ -176,9 +176,7 @@ impl Archive {
 
     fn extract_to(&mut self, index: usize, path: &Path) -> Result<u64> {
         let data = self.read_index(index)?;
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
+        path.parent().map_or(Ok(()), fs::create_dir_all)?;
         fs::write(path, &data)?;
         Ok(data.len() as u64)
     }

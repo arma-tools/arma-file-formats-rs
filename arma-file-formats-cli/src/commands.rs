@@ -106,12 +106,27 @@ mod tests {
 
     #[test]
     fn panics_are_errors() {
+        let panic = |panic: fn()| {
+            let error = run(Path::new("a.wrp"), None, || {
+                panic();
+                Ok(())
+            })
+            .unwrap_err();
+            message(&error)
+        };
         let error = run::<()>(Path::new("a.pbo"), Some("b.wrp"), || panic!("static")).unwrap_err();
         assert_eq!(
             message(&error),
             "b.wrp in a.pbo: the reader panicked: static"
         );
-        let error = run::<()>(Path::new("a.wrp"), None, || panic!("number {}", 1)).unwrap_err();
-        assert_eq!(message(&error), "a.wrp: the reader panicked: number 1");
+        // Not known at compile time, the message is a `String` then
+        assert_eq!(
+            panic(|| panic!("number {}", std::hint::black_box(1))),
+            "a.wrp: the reader panicked: number 1"
+        );
+        assert_eq!(
+            panic(|| std::panic::panic_any(1)),
+            "a.wrp: the reader panicked: no message"
+        );
     }
 }

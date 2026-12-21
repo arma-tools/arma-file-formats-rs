@@ -2,7 +2,7 @@
 name = "arma-file-formats-cli"
 version = "0.1.0"
 edition = "2024"
-description = "Command line tool to look into Real Virtuality & Enfusion files"
+description = "Command line tool and MCP server to look into Real Virtuality & Enfusion files"
 license = "MIT"
 repository = "https://github.com/arma-tools/arma-file-formats/"
 
@@ -16,4 +16,7 @@ path = "src/main.rs"
 anyhow = "1.0.53"
 arma-file-formats = { path = "../arma-file-formats" }
 clap = { version = "4.5.4", features = ["derive"] }
+rmcp = { version = "3.16", default-features = false, features = ["macros", "server", "transport-io"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt"] }

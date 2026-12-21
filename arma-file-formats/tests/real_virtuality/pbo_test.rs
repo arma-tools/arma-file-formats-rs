@@ -149,6 +149,8 @@ fn garbage_compressed_entries() {
     pbo.extend_from_slice(&[0; 21]);
 
     let mut reader = PboReader::from_stream(std::io::Cursor::new(pbo)).unwrap();
+    let entry = &reader.pbo.entries["ok.txt"];
+    assert_eq!((entry.size(), entry.stored_size()), (3, 8));
     let data = |reader: &mut PboReader<_>, name| reader.get_entry(name).unwrap().unwrap().data;
     assert_eq!(data(&mut reader, "ok.txt"), b"abc");
     assert_eq!(data(&mut reader, "trailing.txt"), trailing);

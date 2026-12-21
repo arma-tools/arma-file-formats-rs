@@ -1,3 +1,22 @@
+//! Real Virtuality configs, as text (`config.cpp`, `.rvmat`, `.sqm`, ...) or binary, "rapified"
+//! (`config.bin`).
+//!
+//! [`Cfg::read`] takes both, also LZSS compressed. Text goes through the [`Preprocessor`], which needs
+//! an [`IncludeResolver`] for configs with `#include`. [`Cfg`] prints as text, writing binary configs is
+//! not supported.
+//!
+//! ```
+//! use arma_file_formats::real_virtuality::rap::Cfg;
+//!
+//! let config = Cfg::parse_config("class CfgPatches { class My_Addon { requiredVersion = 2.0; }; };")?;
+//! let version = config.get_entry(&["CfgPatches", "My_Addon", "requiredVersion"]);
+//! assert_eq!(version.and_then(|entry| entry.as_float()), Some(2.0));
+//!
+//! // The source of the config, also of one read from a `config.bin`
+//! println!("{config}");
+//! # Ok::<(), arma_file_formats::errors::AffError>(())
+//! ```
+
 mod class;
 mod config;
 mod entry;

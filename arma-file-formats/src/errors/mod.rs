@@ -1,3 +1,5 @@
+//! The errors of all formats. Most functions return an [`AffError`], which wraps the others.
+
 use std::{io, string::FromUtf8Error};
 
 use thiserror::Error;

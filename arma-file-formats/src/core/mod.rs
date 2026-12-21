@@ -1,3 +1,5 @@
+//! Code the formats of both engines share, like LZSS decompression.
+
 pub(crate) mod binrw_utils;
 pub(crate) mod iff;
 mod lzss;

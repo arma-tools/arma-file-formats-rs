@@ -1,13 +1,18 @@
 [package]
 name = "arma-file-formats"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "Pure rust implementation of most of the Real Virtuality & Enfusion file formats."
-license = "MIT"
-repository = "https://github.com/arma-tools/arma-file-formats/"
-readme = "README.md"
-keywords = ["pbo", "paa", "p3d", "wrp", "real-virtuality", "decoding"]
-categories = ["decoding", "parser-implementations", "parsing"]
+license.workspace = true
+repository.workspace = true
+readme = "../README.md"
+keywords = ["arma", "pbo", "paa", "p3d", "enfusion"]
+categories = ["encoding", "parser-implementations", "parsing"]
+# Most of it is encrypted game data
+exclude = ["/tests"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lib]
 crate-type = ["lib", "staticlib"]

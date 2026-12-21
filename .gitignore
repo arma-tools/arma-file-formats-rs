@@ -2,7 +2,6 @@
 /arma-file-formats/tests/enfusion/test-data/*
 
 /target
-Cargo.lock
 
 .env
 lcov.info

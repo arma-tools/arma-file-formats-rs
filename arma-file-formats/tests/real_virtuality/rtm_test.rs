@@ -123,15 +123,21 @@ fn bmtr_game_moving() {
     }
 }
 
-/// The written file is not the game's (other LZO output) but reads back to the same animation
-/// and writes the same bytes again.
 #[test]
 fn bmtr_game_round_trip() {
-    // Arrays stored as is, and LZO compressed like Binarize.
-    for name in ["para_flight.rtm", "amovpercmrunslowwlnrdb.rtm"] {
-        let bytes = game_file(name);
-        assert_eq!(write(&read(&bytes).unwrap()), bytes, "{name}");
-    }
+    // Arrays stored as is give the game's bytes.
+    let bytes = game_file("para_flight.rtm");
+    assert_eq!(write(&read(&bytes).unwrap()), bytes);
+
+    // LZO data can differ from the game's, but reads back to the same animation and writes the
+    // same bytes again.
+    let bytes = game_file("amovpercmrunslowwlnrdb.rtm");
+    let rtm = read(&bytes).unwrap();
+    let written = write(&rtm);
+    assert!(written.len() < bytes.len() * 11 / 10, "{}", written.len());
+    let again = read(&written).unwrap();
+    assert_eq!(again, rtm);
+    assert_eq!(write(&again), written);
 }
 
 #[test]
@@ -928,8 +934,9 @@ fn bmtr_from_rtm_skeleton() {
     assert_eq!(Bmtr::from_rtm(&rtm, None).bones, ["b0", "zz", "b1"]);
 }
 
-/// Binarizing and writing gives Binarize's files, LZO arrays included: `big_times` has a
-/// 10,800 byte array (compressed in blocks), `long_repeat` matches over 1024 bytes.
+/// Binarizing and writing gives files that read like Binarize's. They are its bytes, except for
+/// LZO data, which can differ: `big_times` has a 10,800 byte array, `long_repeat` matches over
+/// 1024 bytes.
 #[test]
 fn bmtr_written_like_binarize() {
     for name in [
@@ -947,6 +954,9 @@ fn bmtr_written_like_binarize() {
         let out = game_file(&format!("binarize/{name}_out.rtm"));
         let mut written = Vec::new();
         Bmtr::from_rtm(&src, None).write(&mut written).unwrap();
-        assert_eq!(written, out, "{name}");
+        assert_eq!(binarized(&written), binarized(&out), "{name}");
+        if !["big_times", "long_repeat"].contains(&name) {
+            assert_eq!(written, out, "{name}");
+        }
     }
 }

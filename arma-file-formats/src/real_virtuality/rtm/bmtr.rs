@@ -271,9 +271,8 @@ impl Bmtr {
         })
     }
 
-    /// Writes the animation in its [`Bmtr::version`]. Version 5 arrays are compressed like
-    /// Binarize does it, giving the bytes of the game's files. Version 3 has no metadata and
-    /// keystones.
+    /// Writes the animation in its [`Bmtr::version`]. The compressed arrays unpack to the same
+    /// data as Binarize's, but their bytes can differ. Version 3 has no metadata and keystones.
     pub fn write<W: Write>(&self, out: &mut W) -> Result<(), AffError> {
         let version = self.version;
         if !(BMTR_MIN_VERSION..=BMTR_VERSION).contains(&version) {
@@ -391,9 +390,9 @@ fn read_compressed<R: Read + Seek>(
     }
 }
 
-/// Version 5 compresses like Binarize: arrays above [`RAW_MAX_SIZE`] bytes with its
-/// compressor, kept if that reaches [`LZO_MIN_RATIO`]. Older versions have to compress the
-/// arrays of [`LZO_MIN_SIZE`] bytes or more, with lzokay-native.
+/// Compresses with lzokay-native. Version 5 does so for arrays above [`RAW_MAX_SIZE`] bytes and
+/// keeps the result if it reaches [`LZO_MIN_RATIO`]. Older versions have to compress the arrays
+/// of [`LZO_MIN_SIZE`] bytes or more.
 fn write_compressed(
     out: &mut Vec<u8>,
     version: u32,
@@ -417,7 +416,11 @@ fn write_compressed(
         }
         return Ok(());
     }
-    let compressed = (data.len() > RAW_MAX_SIZE).then(|| super::lzo::compress(data));
+    let compressed = if data.len() > RAW_MAX_SIZE {
+        Some(lzo()?)
+    } else {
+        None
+    };
     match compressed {
         Some(compressed) if data.len() as f32 / compressed.len() as f32 >= LZO_MIN_RATIO => {
             out.push(FLAG_LZO);

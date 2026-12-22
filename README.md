@@ -11,7 +11,7 @@ Reads and writes the files of Arma 3 (Real Virtuality) and Arma Reforger (Enfusi
 
 ## Command line tool
 
-Download `aff` for Windows, Linux or macOS from the [releases](https://github.com/arma-tools/arma-file-formats-rs/releases), or build it with a current stable Rust:
+Download `aff` for Windows or Linux from the [releases](https://github.com/arma-tools/arma-file-formats-rs/releases), or build it with a current stable Rust (also on macOS):
 
 ```sh
 cargo install arma-file-formats-cli
@@ -108,15 +108,21 @@ Many tests need files of the games. They are in encrypted archives, which [nexte
 
 ### Release
 
-1. Set the new version in [`Cargo.toml`](https://github.com/arma-tools/arma-file-formats-rs/blob/main/Cargo.toml), in `workspace.package` and `workspace.dependencies`, run `cargo check` to update `Cargo.lock`, and merge both to `main`.
-2. Tag it and push the tag:
+1. Set the new version in [`Cargo.toml`](https://github.com/arma-tools/arma-file-formats-rs/blob/main/Cargo.toml), in `workspace.package` and `workspace.dependencies`, and run `cargo check` to update `Cargo.lock`.
+2. Update [`CHANGELOG.md`](https://github.com/arma-tools/arma-file-formats-rs/blob/main/CHANGELOG.md) with [git-cliff](https://git-cliff.org) (`cargo install git-cliff`), then merge all three to `main`:
 
    ```sh
-   git tag 0.1.0
-   git push origin 0.1.0
+   git cliff --tag 0.2.0 -o CHANGELOG.md
    ```
 
-The [release workflow](https://github.com/arma-tools/arma-file-formats-rs/blob/main/.github/workflows/release.yml) builds `aff`, creates the GitHub release and publishes both crates to crates.io. Publishing needs the repository secret `CARGO_REGISTRY_TOKEN`, a [crates.io token](https://crates.io/settings/tokens) with the scopes `publish-new` and `publish-update`.
+3. Tag it and push the tag:
+
+   ```sh
+   git tag 0.2.0
+   git push origin 0.2.0
+   ```
+
+The [release workflow](https://github.com/arma-tools/arma-file-formats-rs/blob/main/.github/workflows/release.yml) builds `aff`, creates the GitHub release with the changes since the previous release as its notes ([`cliff.toml`](https://github.com/arma-tools/arma-file-formats-rs/blob/main/cliff.toml)) and publishes both crates to crates.io. Publishing needs the repository secret `CARGO_REGISTRY_TOKEN`, a [crates.io token](https://crates.io/settings/tokens) with the scopes `publish-new` and `publish-update`.
 
 Started by hand, the workflow only builds, without releasing anything.
 

@@ -4,13 +4,11 @@ A command line tool to look into the files of Arma 3 (Real Virtuality) and Arma 
 
 ## Install
 
-Download it for Windows, Linux or macOS from the [releases](https://github.com/arma-tools/arma-file-formats-rs/releases) and unpack it, it is a single program without dependencies. Or build it with a current stable Rust:
+Download it for Windows or Linux from the [releases](https://github.com/arma-tools/arma-file-formats-rs/releases) and unpack it, it is a single program without dependencies. Or build it with a current stable Rust (also on macOS):
 
 ```sh
 cargo install arma-file-formats-cli
 ```
-
-The macOS builds are not signed. If macOS refuses to start a downloaded `aff`, remove the quarantine flag with `xattr -d com.apple.quarantine aff`.
 
 ## Commands
 

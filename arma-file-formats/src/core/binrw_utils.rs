@@ -1,5 +1,5 @@
 use binrw::BinResult;
-use rsa::BigUint;
+use num_bigint::BigUint;
 
 #[binrw::parser(reader)]
 pub fn read_biguint(length: usize) -> BinResult<BigUint> {

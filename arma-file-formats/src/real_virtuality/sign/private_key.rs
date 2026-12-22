@@ -12,8 +12,10 @@ use std::{
     path::Path,
 };
 
+use getrandom::SysRng;
+use num_bigint::BigUint;
 use rsa::{
-    BigUint, RsaPrivateKey,
+    BoxedUint, PrivateKey as RsaPrivateKey,
     traits::{PrivateKeyParts, PublicKeyParts},
 };
 
@@ -136,27 +138,43 @@ impl PrivateKey {
     pub fn generate<S: Into<String>>(authority: S) -> Self {
         let mut priv_key = Self::new();
 
-        let mut rng = rand::thread_rng();
         let rsa_priv_key =
-            RsaPrivateKey::new_with_exp(&mut rng, KEY_LENGTH as usize, &BigUint::from(EXPONENT))
-                .expect("This should not happen");
+            RsaPrivateKey::new_with_exp(&mut SysRng, KEY_LENGTH as usize, EXPONENT.into())
+                .expect("the system has no random numbers");
 
         priv_key.authority = Into::<String>::into(authority).into();
         priv_key.n_length = KEY_LENGTH;
         priv_key.exponent = EXPONENT;
-        priv_key.n = rsa_priv_key.n().clone();
-        priv_key.p = rsa_priv_key.primes()[0].clone();
-        priv_key.q = rsa_priv_key.primes()[1].clone();
-        priv_key.dmp1 = rsa_priv_key.dp().cloned().unwrap_or_default();
-        priv_key.dmq1 = rsa_priv_key.dq().cloned().unwrap_or_default();
+        priv_key.n = to_biguint(rsa_priv_key.n());
+        priv_key.p = to_biguint(&rsa_priv_key.primes()[0]);
+        priv_key.q = to_biguint(&rsa_priv_key.primes()[1]);
+        priv_key.dmp1 = rsa_priv_key.dp().map(to_biguint).unwrap_or_default();
+        priv_key.dmq1 = rsa_priv_key.dq().map(to_biguint).unwrap_or_default();
         priv_key.iqmp = rsa_priv_key
             .qinv()
-            .cloned()
-            .and_then(|x| x.to_biguint())
+            .map(|qinv| to_biguint(&qinv.retrieve()))
             .unwrap_or_default();
-        priv_key.d = rsa_priv_key.d().clone();
+        priv_key.d = to_biguint(rsa_priv_key.d());
 
         priv_key
+    }
+
+    /// Raw RSA with the private exponent, `message ^ d mod n`, in constant time and blinded.
+    pub(crate) fn private_op(&self, message: &BigUint) -> Result<BigUint, AffError> {
+        let error = |e: rsa::Error| AffError::SignError(e.to_string());
+        let key = RsaPrivateKey::from_components(
+            to_boxed(&self.n),
+            self.exponent.into(),
+            to_boxed(&self.d),
+            vec![to_boxed(&self.p), to_boxed(&self.q)],
+        )
+        .map_err(error)?;
+        let message =
+            BoxedUint::from_be_slice(&message.to_bytes_be(), key.n().as_ref().bits_precision())
+                .map_err(|e| AffError::SignError(e.to_string()))?;
+        let signature =
+            rsa::hazmat::rsa_decrypt_and_check(&key, Some(&mut SysRng), &message).map_err(error)?;
+        Ok(to_biguint(&signature))
     }
 }
 
@@ -164,4 +182,12 @@ impl Default for PrivateKey {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn to_biguint(value: &BoxedUint) -> BigUint {
+    BigUint::from_bytes_be(&value.to_be_bytes())
+}
+
+fn to_boxed(value: &BigUint) -> BoxedUint {
+    BoxedUint::from_be_slice_vartime(&value.to_bytes_be())
 }

@@ -1,3 +1,7 @@
+//! Formats of the Real Virtuality engine, the engine of Arma 3 and the games before it.
+//!
+//! Addons are [`pbo`] archives. Paths in configs and models are relative to the prefix of the PBO.
+
 pub mod fxy;
 pub mod lip;
 pub mod p3d;

@@ -1,3 +1,5 @@
+//! The errors of all formats. Most functions return an [`AffError`], which wraps the others.
+
 use std::{io, string::FromUtf8Error};
 
 use thiserror::Error;
@@ -975,6 +977,9 @@ pub enum AffError {
 
     #[error("Invalid file")]
     InvalidFileError,
+
+    #[error("Signing failed: {0}")]
+    SignError(String),
 
     #[error("PBO Entry {0} not found")]
     PboEntryNotFound(String),

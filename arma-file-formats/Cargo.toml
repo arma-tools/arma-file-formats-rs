@@ -1,13 +1,18 @@
 [package]
 name = "arma-file-formats"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "Pure rust implementation of most of the Real Virtuality & Enfusion file formats."
-license = "MIT"
-repository = "https://github.com/arma-tools/arma-file-formats/"
-readme = "README.md"
-keywords = ["pbo", "paa", "p3d", "wrp", "real-virtuality", "decoding"]
-categories = ["decoding", "parser-implementations", "parsing"]
+license.workspace = true
+repository.workspace = true
+readme = "../README.md"
+keywords = ["arma", "pbo", "paa", "p3d", "enfusion"]
+categories = ["encoding", "parser-implementations", "parsing"]
+# Most of it is encrypted game data
+exclude = ["/tests"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lib]
 crate-type = ["lib", "staticlib"]
@@ -34,7 +39,10 @@ indexmap = "2.0.0"
 sha-1 = "0.10.1"
 
 # Sign
-rsa = { version = "0.9.2" }
+rsa = { version = "0.10.0", default-features = false, features = ["hazmat"] }
+num-bigint = "0.4.6"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+# Rap (random numbers of the preprocessor)
 rand = { version = "0.8.5" }
 
 # Rap
@@ -56,9 +64,11 @@ enumflags2 = "0.7.12"
 # Pak
 flate2 = "1.1"
 
-# `rand` (via `rsa`) needs a browser entropy source on wasm32-unknown-unknown
+# The random numbers of `rand` (0.2) and of the key generation (0.4) need the browser's entropy
+# source on wasm32-unknown-unknown
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-getrandom = { version = "0.2", features = ["js"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }
 
 [dev-dependencies]
 image = "0.25.8"

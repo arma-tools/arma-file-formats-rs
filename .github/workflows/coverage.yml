@@ -40,6 +40,14 @@ jobs:
         env:
           AFF_TEST_DATA_PW: ${{ secrets.AFF_TEST_DATA_PW }}
           
+      # nextest does not run the examples in the docs
+      - name: Check the docs
+        run: |
+          cargo test --workspace --doc
+          cargo doc --workspace --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+
       - name: Upload coverage data to codecov
         uses: codecov/codecov-action@v5
         env:

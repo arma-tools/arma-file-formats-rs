@@ -21,10 +21,8 @@
 //!
 //! Arma 3 has 3,827 `BMTR` files, all version 5, and 39 `RTM_0101` files. About 2,150 mod
 //! folders add 8,200 `BMTR` (27 of version 3, 38 of version 4) and 1,900 `RTM_0101` files.
-//! All of them are read here. Plain files, version 4 and all version 5 files of the game
-//! round trip byte exact: version 5 arrays are compressed with Binarize's own LZO1X
-//! compressor, reimplemented. Written version 3 files hold the same animation, packed a few
-//! bytes differently.
+//! All of them are read here. Plain and version 4 files round trip byte exact. Written version
+//! 3 and 5 files hold the same animation, but their LZO1X data can differ from Binarize's.
 //!
 //! ```no_run
 //! use std::{fs::File, io::BufReader};
@@ -44,7 +42,6 @@
 mod bmtr;
 mod convert;
 mod io;
-mod lzo;
 #[allow(clippy::module_inception)]
 mod rtm;
 

@@ -6,3 +6,13 @@ members = [
 ]
 
 resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/arma-tools/arma-file-formats-rs"
+
+[workspace.dependencies]
+# Same version as above, `cargo publish` needs it
+arma-file-formats = { version = "0.1.0", path = "arma-file-formats" }

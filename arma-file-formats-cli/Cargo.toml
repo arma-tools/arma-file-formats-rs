@@ -1,10 +1,15 @@
 [package]
 name = "arma-file-formats-cli"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "Command line tool and MCP server to look into Real Virtuality & Enfusion files"
-license = "MIT"
-repository = "https://github.com/arma-tools/arma-file-formats/"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["arma", "pbo", "pak", "enfusion", "mcp"]
+categories = ["command-line-utilities"]
+# They need the test data of the library
+exclude = ["/tests"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -14,7 +19,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.53"
-arma-file-formats = { path = "../arma-file-formats" }
+arma-file-formats.workspace = true
 clap = { version = "4.5.4", features = ["derive"] }
 rmcp = { version = "3.16", default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }

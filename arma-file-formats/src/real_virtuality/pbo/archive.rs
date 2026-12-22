@@ -5,7 +5,7 @@ use std::{
 };
 
 use indexmap::IndexMap;
-use rsa::BigUint;
+use num_bigint::BigUint;
 use sha1::{Digest, Sha1, digest::Output};
 
 use crate::{
@@ -231,8 +231,8 @@ impl Pbo {
         )
     }
 
-    #[must_use]
-    pub fn sign(&self, version: SignVersion, priv_key: &PrivateKey) -> Signature {
+    /// Signs the PBO with `priv_key`. Fails if the key is not a valid RSA key.
+    pub fn sign(&self, version: SignVersion, priv_key: &PrivateKey) -> Result<Signature, AffError> {
         let (hash1, hash2, hash3) = self.generate_hashes(version, KEY_LENGTH);
 
         let mut sig = Signature::new();
@@ -242,16 +242,16 @@ impl Pbo {
         sig.n_length = (priv_key.n.to_bytes_le().len() * 8) as u32;
         sig.n = priv_key.n.clone();
 
-        sig.sig1 = hash1.modpow(&priv_key.d, &priv_key.n);
+        sig.sig1 = priv_key.private_op(&hash1)?;
         sig.sig1_length = sig.sig1.to_bytes_le().len() as u32;
 
-        sig.sig2 = hash2.modpow(&priv_key.d, &priv_key.n);
+        sig.sig2 = priv_key.private_op(&hash2)?;
         sig.sig2_length = sig.sig2.to_bytes_le().len() as u32;
 
-        sig.sig3 = hash3.modpow(&priv_key.d, &priv_key.n);
+        sig.sig3 = priv_key.private_op(&hash3)?;
         sig.sig3_length = sig.sig3.to_bytes_le().len() as u32;
 
-        sig
+        Ok(sig)
     }
 
     /// Checks that `signature` was made for this PBO with the private key of `public_key`.

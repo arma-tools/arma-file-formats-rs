@@ -12,7 +12,7 @@
 //! public_key.write_file("my_key.bikey")?;
 //!
 //! let pbo = Pbo::from_path("addon.pbo")?;
-//! let mut signature = pbo.sign(SignVersion::V3, &private_key);
+//! let mut signature = pbo.sign(SignVersion::V3, &private_key)?;
 //! signature.write_file("addon.pbo.my_key.bisign")?;
 //!
 //! pbo.verify(&public_key, &signature)?;
@@ -29,3 +29,5 @@ pub use self::{
     public_key::PublicKey,
     signature::{SignVersion, Signature},
 };
+/// The integers of keys and signatures.
+pub use num_bigint::BigUint;

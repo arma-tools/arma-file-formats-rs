@@ -978,6 +978,9 @@ pub enum AffError {
     #[error("Invalid file")]
     InvalidFileError,
 
+    #[error("Signing failed: {0}")]
+    SignError(String),
+
     #[error("PBO Entry {0} not found")]
     PboEntryNotFound(String),
 

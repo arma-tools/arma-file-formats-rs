@@ -6,7 +6,7 @@ use crate::{
     errors::AffError,
 };
 use binrw::{BinRead, BinWrite, Endian, NullString, binrw};
-use rsa::BigUint;
+use num_bigint::BigUint;
 use std::{
     fs::File,
     io::{BufReader, Cursor, Read, Seek},

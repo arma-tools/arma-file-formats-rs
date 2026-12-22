@@ -86,6 +86,34 @@ fn read_priv_key() {
     let _ = PrivateKey::from_stream(&mut priv_key_file).unwrap();
 }
 
+/// Signing with the key of the Arma 3 Tools gives their signature, byte for byte.
+#[test]
+#[serial]
+fn sign_like_the_tools() {
+    let priv_key =
+        PrivateKey::from_path(format!("{}AFF_TEST_KEY.biprivatekey", INPUT_PATH_PREFIX)).unwrap();
+    let bisign = fs::read(format!(
+        "{}grad_adminMessages.pbo.AFF_TEST_KEY.bisign",
+        INPUT_PATH_PREFIX
+    ))
+    .unwrap();
+    let tools = Signature::from_stream(&mut std::io::Cursor::new(&bisign)).unwrap();
+    let pbo = Pbo::from_path(format!("{}grad_adminMessages.pbo", INPUT_PATH_PREFIX)).unwrap();
+
+    let mut sig = pbo.sign(tools.version, &priv_key).unwrap();
+    assert_eq!(sig, tools);
+    assert_eq!(sig.write_data().unwrap(), bisign);
+}
+
+/// A key whose primes don't give its modulus can't sign.
+#[test]
+fn sign_with_broken_key() {
+    let pbo = Pbo::from_path(format!("{}grad_adminMessages.pbo", INPUT_PATH_PREFIX)).unwrap();
+    let mut key = PrivateKey::generate("AFF_TEST_BROKEN");
+    key.p += 2u32;
+    assert!(pbo.sign(SignVersion::V3, &key).is_err());
+}
+
 #[test]
 #[serial]
 fn sign_test() {
@@ -103,7 +131,7 @@ fn sign_test() {
         .write_file(format!("{}AFF_TEST_KEY2", OUTPUT_PATH_PREFIX))
         .unwrap();
 
-    let mut sig = pbo.sign(SignVersion::V3, &priv_key);
+    let mut sig = pbo.sign(SignVersion::V3, &priv_key).unwrap();
     sig.write_file(format!("{}AFF_TEST_KEY2", OUTPUT_PATH_PREFIX))
         .unwrap();
 
@@ -191,7 +219,7 @@ fn sign_versions_hash_different_files() {
         ],
     );
     for version in [SignVersion::V2, SignVersion::V3] {
-        let sig = pbo.sign(version, &key);
+        let sig = pbo.sign(version, &key).unwrap();
         assert!(pbo.verify(&public, &sig).is_ok(), "{version:?}");
 
         // Textures are in neither hash.
@@ -238,7 +266,7 @@ fn sign_without_hashed_files_and_prefix_with_backslash() {
     // Only a texture: the file hash is of "nothing" (V2) or "gnihton" (V3).
     let pbo = memory_pbo("x\\test\\", &[("texture_co.paa", b"pixels")]);
     for version in [SignVersion::V2, SignVersion::V3] {
-        let sig = pbo.sign(version, &key);
+        let sig = pbo.sign(version, &key).unwrap();
         assert!(pbo.verify(&public, &sig).is_ok());
         // The prefix ends with a `\` either way.
         let mut without = pbo.clone();
@@ -254,11 +282,11 @@ fn verify_needs_the_signing_key() {
     let key = PrivateKey::generate("AFF_TEST_KEY3");
     let public: PublicKey = key.clone().into();
     let pbo = memory_pbo("x\\test", &[("fn_test.sqf", b"hint 1;")]);
-    let sig = pbo.sign(SignVersion::V3, &key);
+    let sig = pbo.sign(SignVersion::V3, &key).unwrap();
 
     // Another key with the same authority name.
     let forger = PrivateKey::generate("AFF_TEST_KEY3");
-    let forged = pbo.sign(SignVersion::V3, &forger);
+    let forged = pbo.sign(SignVersion::V3, &forger).unwrap();
     let err = pbo.verify(&public, &forged).unwrap_err();
     assert_eq!(
         err.to_string(),

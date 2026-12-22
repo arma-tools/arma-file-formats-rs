@@ -122,7 +122,7 @@ Many tests need files of the games. They are in encrypted archives, which [nexte
    git push origin 0.2.0
    ```
 
-The [release workflow](https://github.com/arma-tools/arma-file-formats-rs/blob/main/.github/workflows/release.yml) builds `aff`, creates the GitHub release with the changes since the previous release as its notes ([`cliff.toml`](https://github.com/arma-tools/arma-file-formats-rs/blob/main/cliff.toml)) and publishes both crates to crates.io. Publishing needs the repository secret `CARGO_REGISTRY_TOKEN`, a [crates.io token](https://crates.io/settings/tokens) with the scopes `publish-new` and `publish-update`.
+The [release workflow](https://github.com/arma-tools/arma-file-formats-rs/blob/main/.github/workflows/release.yml) builds `aff`, creates the GitHub release with the changes since the previous release as its notes ([`cliff.toml`](https://github.com/arma-tools/arma-file-formats-rs/blob/main/cliff.toml)) and publishes both crates to crates.io. It publishes with [Trusted Publishing](https://crates.io/docs/trusted-publishing), without a stored token: both crates trust the workflow `release.yml` of this repository in their settings on crates.io.
 
 Started by hand, the workflow only builds, without releasing anything.
 

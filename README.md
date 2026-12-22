@@ -112,8 +112,8 @@ Many tests need files of the games. They are in encrypted archives, which [nexte
 2. Tag it and push the tag:
 
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag 0.1.0
+   git push origin 0.1.0
    ```
 
 The [release workflow](https://github.com/arma-tools/arma-file-formats-rs/blob/main/.github/workflows/release.yml) builds `aff`, creates the GitHub release and publishes both crates to crates.io. Publishing needs the repository secret `CARGO_REGISTRY_TOKEN`, a [crates.io token](https://crates.io/settings/tokens) with the scopes `publish-new` and `publish-update`.

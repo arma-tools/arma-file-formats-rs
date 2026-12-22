@@ -44,8 +44,6 @@ jobs:
           # musl: static, runs on every distribution
           - { name: x86_64-unknown-linux-musl, targets: x86_64-unknown-linux-musl, os: ubuntu-latest }
           - { name: aarch64-unknown-linux-musl, targets: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          # One job for both, macOS runners are scarce. They are ARM, the Intel build is cross-compiled.
-          - { name: macOS, targets: "aarch64-apple-darwin,x86_64-apple-darwin", os: macos-latest }
           - { name: x86_64-pc-windows-msvc, targets: x86_64-pc-windows-msvc, os: windows-latest }
     defaults:
       run:
@@ -70,8 +68,6 @@ jobs:
       - name: Run it
         run: |
           for target in ${TARGETS//,/ }; do
-            # Can't run on the ARM runner
-            if [ "$target" = x86_64-apple-darwin ]; then continue; fi
             "target/$target/release/aff" --version
             "target/$target/release/aff" ls arma-file-formats/tests/enfusion/pak_probes/probe.pak
           done

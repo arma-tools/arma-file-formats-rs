@@ -11,7 +11,7 @@ Reads and writes the files of Arma 3 (Real Virtuality) and Arma Reforger (Enfusi
 
 ## Command line tool
 
-Download `aff` for Windows, Linux or macOS from the [releases](https://github.com/arma-tools/arma-file-formats-rs/releases), or build it with a current stable Rust:
+Download `aff` for Windows or Linux from the [releases](https://github.com/arma-tools/arma-file-formats-rs/releases), or build it with a current stable Rust (also on macOS):
 
 ```sh
 cargo install arma-file-formats-cli

@@ -136,9 +136,16 @@ jobs:
     needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted Publishing: the job proves to crates.io which workflow it is
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      # A token for this job only, no secret needed
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
       - run: cargo publish --workspace --locked
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
